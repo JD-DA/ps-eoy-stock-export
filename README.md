@@ -4,7 +4,7 @@ Module pour PrestaShop 8 et 9. Il archive le stock valorisé en CSV dans la nuit
 
 ## Installation
 
-1. Récupérez `eoystockexport.zip` (artefact `module` du dernier lancement réussi dans l'onglet Actions), ou créez-le avec `zip -r eoystockexport.zip eoystockexport`.
+1. Récupérez le ZIP du module dans l'onglet Releases du dépôt, ou créez-le avec `zip -r eoystockexport.zip eoystockexport`.
 2. Dans le back-office : **Modules > Gestionnaire de modules > Installer un module**, puis déposez le ZIP.
 3. Ouvrez **Catalogue > Export stock fin d'année** et cliquez sur **Exporter le stock maintenant** pour vérifier un premier fichier.
 4. Vérifiez que l'**heure de la boutique** affichée est correcte. Sinon, corrigez-la dans International > Localisation.
@@ -66,3 +66,10 @@ docker rm -f eoy-shop eoy-db && docker network rm eoy-net
 ```
 
 Ne lancez jamais ces tests sur la boutique en production : ils créent des données et vident les archives.
+
+## Publier une version
+
+1. Augmentez `$this->version` dans `eoystockexport/eoystockexport.php` et poussez la modification.
+2. Dans l'onglet **Actions > Release**, cliquez sur **Run workflow**. Cochez l'option brouillon pour relire avant de publier.
+
+Pousser un tag correspondant (`git tag v1.2.0 && git push origin v1.2.0`) fait la même chose. Les tests sont relancés, puis la release est créée avec le ZIP installable. Elle est refusée si les tests échouent, si le tag ne correspond pas à la version du module ou si cette version existe déjà.

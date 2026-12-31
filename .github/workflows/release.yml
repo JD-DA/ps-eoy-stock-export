@@ -1,0 +1,55 @@
+name: Release
+
+# Deux façons de publier la version écrite dans eoystockexport/eoystockexport.php :
+# - onglet Actions > Release > Run workflow ;
+# - pousser un tag correspondant, par exemple v1.1.0.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Créer un brouillon, à publier ensuite à la main
+        type: boolean
+        default: false
+
+concurrency: release
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      DRAFT: ${{ inputs.draft || false }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vérifier la version
+        run: |
+          version=$(sed -n "s/.*\$this->version = '\([0-9][0-9.]*\)';.*/\1/p" eoystockexport/eoystockexport.php)
+          if [ -z "$version" ]; then
+            echo "::error::Version introuvable dans eoystockexport.php"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $version du module"; exit 1
+          fi
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "::error::La release v$version existe déjà : augmentez la version dans eoystockexport.php"; exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Créer le ZIP installable
+        run: zip -qr "eoystockexport-$VERSION.zip" eoystockexport
+      - name: Créer la release
+        run: |
+          gh release create "v$VERSION" "eoystockexport-$VERSION.zip" \
+            --target "$GITHUB_SHA" --title "Version $VERSION" --draft="$DRAFT" --generate-notes \
+            --notes "Compatible PrestaShop 8 et 9. Déposez \`eoystockexport-$VERSION.zip\` dans Modules > Gestionnaire de modules > Installer un module, même si une version précédente est installée."
