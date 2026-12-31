@@ -25,7 +25,7 @@ jobs:
       - name: Démarrer la boutique et installer le module
         run: tests/ci/setup-shop.sh ${{ matrix.prestashop }}
       - name: Tests d'intégration
-        run: docker exec -u www-data eoy-shop php -d memory_limit=512M /tmp/integration/run.php /var/www/html
+        run: docker exec -u www-data -e EOY_HTTP_BASE=http://127.0.0.1 eoy-shop php -d memory_limit=512M /tmp/integration/run.php /var/www/html
       - name: Installer Playwright
         working-directory: tests/e2e
         run: |

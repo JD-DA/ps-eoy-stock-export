@@ -46,15 +46,15 @@ test('exporter, retrouver le fichier et le télécharger deux fois', async ({ pa
 
 test('enregistrer les réglages', async ({ page }) => {
   await openModule(page);
-  await page.locator('#eoy-email').fill('pas-une-adresse');
+  await page.locator('#eoy-email').fill('compta@example.com, pas-une-adresse');
   await page.locator('button[name=submitSettings]').click();
-  await expect(page.getByText("L'adresse e-mail n'est pas valide.")).toBeVisible();
+  await expect(page.getByText('Adresse e-mail non valide : pas-une-adresse')).toBeVisible();
 
-  await page.locator('#eoy-email').fill('compta@example.com');
+  await page.locator('#eoy-email').fill('compta@example.com; gerant@example.com');
   await page.locator('#eoy-basis').selectOption('available');
   await page.locator('button[name=submitSettings]').click();
   await expect(page.getByText('Réglages enregistrés.')).toBeVisible();
-  await expect(page.locator('#eoy-email')).toHaveValue('compta@example.com');
+  await expect(page.locator('#eoy-email')).toHaveValue('compta@example.com, gerant@example.com');
   await expect(page.locator('#eoy-basis')).toHaveValue('available');
 
   await page.locator('#eoy-basis').selectOption('physical');

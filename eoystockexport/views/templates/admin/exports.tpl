@@ -32,6 +32,11 @@
               <a class="btn btn-default" href="{$eoy_action|escape:'html':'UTF-8'}&amp;downloadExport={$export.id_export|intval}">
                 <i class="icon-download"></i> Télécharger
               </a>
+              <form method="post" action="{$eoy_action|escape:'html':'UTF-8'}" style="display:inline-block">
+                <button type="submit" name="sendExport" value="{$export.id_export|intval}" class="btn btn-default">
+                  <i class="icon-envelope"></i> Envoyer par e-mail
+                </button>
+              </form>
             </td>
           </tr>
         {/foreach}
@@ -68,12 +73,13 @@
     </div>
   </div>
   <div class="form-group">
-    <label class="control-label col-lg-3" for="eoy-email">E-mail d'alerte</label>
-    <div class="col-lg-6"><input type="text" name="email" id="eoy-email" value="{$eoy_email|escape:'html':'UTF-8'}"></div>
+    <label class="control-label col-lg-3" for="eoy-email">Adresses e-mail</label>
+    <div class="col-lg-6"><input type="text" name="email" id="eoy-email" value="{$eoy_email|escape:'html':'UTF-8'}">
+      <p class="help-block">Séparez les adresses par des virgules. Chacune reçoit un lien qui télécharge le fichier sans connexion pendant {$eoy_link_days|intval} jours, et les alertes en cas d'échec.</p></div>
   </div>
   <div class="form-group">
     <div class="col-lg-6 col-lg-offset-3">
-      <label><input type="checkbox" name="notify" value="1"{if $eoy_notify} checked{/if}> Prévenir aussi quand l'export automatique a réussi</label>
+      <label><input type="checkbox" name="notify" value="1"{if $eoy_notify} checked{/if}> Envoyer le lien par e-mail dès que l'export automatique est créé</label>
     </div>
   </div>
   <div class="panel-footer">

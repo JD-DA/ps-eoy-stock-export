@@ -1,0 +1,8 @@
+{shop_name}
+
+{message}
+
+Télécharger le fichier CSV :
+{download_url}
+
+Ce lien fonctionne sans connexion jusqu’au {expires}. Le fichier contient vos prix d’achat : ne transférez ce message qu’aux personnes concernées.

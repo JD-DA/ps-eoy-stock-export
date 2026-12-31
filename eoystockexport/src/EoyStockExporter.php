@@ -102,17 +102,41 @@ class EoyStockExporter
         if (!Configuration::get(Eoystockexport::CONF_NOTIFY)) {
             return;
         }
-        foreach (EoyStockArchive::getList($this->idShop) as $row) {
-            if ((int) $row['id_export'] === $id) {
-                $this->mail(
-                    'Export du stock ' . $year . ' réussi',
-                    'Le stock de fin d\'année ' . $year . ' a été archivé le ' . $row['date_add'] . '. '
-                    . $row['line_count'] . ' lignes, ' . $row['total_quantity'] . ' articles, valeur : '
-                    . EoyStockCsvBuilder::decimal($row['total_value'], 2) . ' HT. '
-                    . 'Le fichier est à télécharger dans Catalogue > Export stock fin d\'année.'
-                );
-            }
+        try {
+            $this->sendFile($id);
+        } catch (Throwable $e) {
+            PrestaShopLogger::addLog('Export stock : e-mail non envoyé (' . $e->getMessage() . ').', 2, null, 'EoyStockExport', $id, true);
         }
+    }
+
+    /**
+     * Envoie à toutes les adresses enregistrées un lien vers le fichier.
+     *
+     * @return array{sent: string[], failed: string[]}
+     */
+    public function sendFile($idExport)
+    {
+        $export = EoyStockArchive::getSummary($idExport, $this->idShop);
+        if (!$export) {
+            throw new RuntimeException('Cet export n\'existe pas.');
+        }
+        $link = EoyStockLink::create($idExport, $export['sha256'], $this->idShop);
+        $date = date('d/m/Y à H:i', strtotime($export['date_add']));
+
+        return $this->mail(
+            'eoystock_file',
+            $export['auto_year'] ? 'Stock de fin d\'année ' . $export['auto_year'] : 'Export du stock du ' . $date,
+            'Le stock a été archivé le ' . $date . ' : ' . $export['line_count'] . ' lignes, '
+            . $export['total_quantity'] . ' articles, valeur de '
+            . EoyStockCsvBuilder::decimal($export['total_value'], 2) . ' HT.',
+            ['{download_url}' => $link['url'], '{expires}' => date('d/m/Y', $link['expires'])]
+        );
+    }
+
+    /** Adresses séparées par des virgules, des points-virgules ou des espaces, sans doublon. */
+    public static function splitEmails($value)
+    {
+        return array_values(array_unique(preg_split('/[\s,;]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY)));
     }
 
     private function reportFailure(Throwable $e)
@@ -122,6 +146,7 @@ class EoyStockExporter
         PrestaShopLogger::addLog('Export du stock de fin d\'année en échec : ' . $e->getMessage(), 3, null, 'EoyStockExport', null, true);
         if (time() - $previous >= self::ALERT_DELAY) {
             $this->mail(
+                'eoystock_notice',
                 'ÉCHEC de l\'export du stock de fin d\'année',
                 'L\'export automatique a échoué. Lancez un export manuel dès que possible dans '
                 . 'Catalogue > Export stock fin d\'année. Erreur : ' . $e->getMessage()
@@ -129,35 +154,43 @@ class EoyStockExporter
         }
     }
 
-    /** Un problème d'e-mail ne doit jamais faire échouer l'export. */
-    private function mail($subject, $message)
+    /**
+     * Un message par adresse, pour ne pas les divulguer entre destinataires.
+     * Un problème d'e-mail ne doit jamais faire échouer l'export.
+     *
+     * @return array{sent: string[], failed: string[]}
+     */
+    private function mail($template, $subject, $message, array $vars = [])
     {
-        $to = (string) Configuration::get(Eoystockexport::CONF_EMAIL);
-        if (!Validate::isEmail($to)) {
-            return;
-        }
-        try {
-            $idLang = (int) Configuration::get('PS_LANG_DEFAULT');
-            $sent = Mail::Send(
-                $idLang,
-                'eoystock_notice',
-                $subject,
-                ['{message}' => htmlspecialchars($message, ENT_NOQUOTES, 'UTF-8')],
-                $to,
-                null,
-                null,
-                null,
-                null,
-                null,
-                _PS_MODULE_DIR_ . $this->module->name . '/mails/',
-                false,
-                $this->idShop
-            );
-            if (!$sent) {
-                throw new RuntimeException('envoi refusé');
+        $result = ['sent' => [], 'failed' => []];
+        foreach (self::splitEmails(Configuration::get(Eoystockexport::CONF_EMAIL)) as $to) {
+            try {
+                $sent = Validate::isEmail($to) && Mail::Send(
+                    (int) Configuration::get('PS_LANG_DEFAULT'),
+                    $template,
+                    $subject,
+                    ['{message}' => htmlspecialchars($message, ENT_NOQUOTES, 'UTF-8')] + $vars,
+                    $to,
+                    null,
+                    null,
+                    null,
+                    null,
+                    null,
+                    _PS_MODULE_DIR_ . $this->module->name . '/mails/',
+                    false,
+                    $this->idShop
+                );
+                $error = 'envoi refusé';
+            } catch (Throwable $e) {
+                $sent = false;
+                $error = $e->getMessage();
             }
-        } catch (Throwable $e) {
-            PrestaShopLogger::addLog('Export stock : e-mail non envoyé (' . $e->getMessage() . ').', 2, null, 'EoyStockExport', null, true);
+            $result[$sent ? 'sent' : 'failed'][] = $to;
+            if (!$sent) {
+                PrestaShopLogger::addLog('Export stock : e-mail non envoyé à ' . $to . ' (' . $error . ').', 2, null, 'EoyStockExport', null, true);
+            }
         }
+
+        return $result;
     }
 }

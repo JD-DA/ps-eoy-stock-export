@@ -72,6 +72,29 @@ class EoyStockArchive
             WHERE id_shop = ' . (int) $idShop . ' AND auto_year = ' . (int) $year, false);
     }
 
+    /** @return array|null l'export, sans son contenu */
+    public static function getSummary($idExport, $idShop)
+    {
+        return Db::getInstance()->getRow('SELECT id_export, id_shop, auto_year, filename, line_count, total_quantity,
+            total_value, sha256, date_add FROM `' . self::table() . '`
+            WHERE id_export = ' . (int) $idExport . ' AND id_shop = ' . (int) $idShop, false) ?: null;
+    }
+
+    /** Envoie le fichier au navigateur et termine la requête. */
+    public static function output(array $file)
+    {
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . $file['filename'] . '"');
+        header('Content-Length: ' . strlen($file['csv']));
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        header('X-Robots-Tag: noindex');
+        exit($file['csv']);
+    }
+
     /** @return array{filename: string, csv: string}|null */
     public static function getFile($idExport, $idShop)
     {

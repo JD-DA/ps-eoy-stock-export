@@ -234,6 +234,30 @@ check('échec remonté et mémorisé', [true, true], [$failed, $exporter->failed
 check('reprise après échec', 'created', $exporter->runAutomatic(new DateTimeImmutable('2030-01-01 00:05:00'))['status']);
 Configuration::updateGlobalValue(Eoystockexport::CONF_LAST_FAILURE, 0);
 
+// --- Adresses et liens de téléchargement
+check('adresses multiples', ['a@x.fr', 'b@x.fr', 'c@x.fr'], EoyStockExporter::splitEmails(" a@x.fr, b@x.fr;c@x.fr\na@x.fr "));
+$summary = EoyStockArchive::getSummary($id, $exporter->getShopId());
+$link = EoyStockLink::create($id, $summary['sha256'], $exporter->getShopId());
+parse_str((string) parse_url($link['url'], PHP_URL_QUERY), $query);
+check('lien valide 30 jours', true, abs($link['expires'] - time() - 30 * 86400) < 5);
+check('signature acceptée', true, EoyStockLink::isValid($id, $summary['sha256'], $query['expires'], $query['signature']));
+check('autre fichier refusé', false, EoyStockLink::isValid($id2, $summary['sha256'], $query['expires'], $query['signature']));
+check('date prolongée refusée', false, EoyStockLink::isValid($id, $summary['sha256'], $query['expires'] + 1, $query['signature']));
+if ($base = getenv('EOY_HTTP_BASE')) {
+    // Appels HTTP réels, depuis le conteneur de la boutique.
+    $fetch = static function ($url) use ($base) {
+        $curl = curl_init($base . parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY));
+        curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_HTTPHEADER => ['Host: ' . parse_url($url, PHP_URL_HOST) . ':' . parse_url($url, PHP_URL_PORT)]]);
+        $body = curl_exec($curl);
+
+        return [curl_getinfo($curl, CURLINFO_RESPONSE_CODE), $body];
+    };
+    check('téléchargement par le lien', [200, $file['csv']], $fetch($link['url']));
+    check('lien falsifié', 403, $fetch(str_replace('export=' . $id, 'export=' . $id2, $link['url']))[0]);
+    $old = EoyStockLink::create($id, $summary['sha256'], $exporter->getShopId(), time() - 10);
+    check('lien expiré', 410, $fetch($old['url'])[0]);
+}
+
 // --- Archive altérée
 $db->execute("UPDATE `$table` SET sha256 = REPEAT('0', 64) WHERE id_export = " . (int) $id2);
 $detected = false;

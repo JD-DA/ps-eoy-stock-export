@@ -25,6 +25,8 @@ class AdminEoyStockExportController extends ModuleAdminController
                 $this->download((int) Tools::getValue('downloadExport'));
             } elseif (Tools::isSubmit('submitManualExport')) {
                 $this->createManualExport();
+            } elseif (Tools::isSubmit('sendExport')) {
+                $this->sendExport((int) Tools::getValue('sendExport'));
             } elseif (Tools::isSubmit('submitSettings')) {
                 $this->saveSettings();
             }
@@ -48,6 +50,24 @@ class AdminEoyStockExportController extends ModuleAdminController
         $this->confirmations[] = 'Export créé. Il est en tête de la liste ci-dessous.';
     }
 
+    private function sendExport($idExport)
+    {
+        if (!$this->access('edit')) {
+            $this->errors[] = 'Vous n\'avez pas le droit d\'envoyer un export.';
+
+            return;
+        }
+        $result = (new EoyStockExporter($this->module))->sendFile($idExport);
+        if ($result['sent']) {
+            $this->confirmations[] = 'E-mail envoyé à : ' . Tools::safeOutput(implode(', ', $result['sent']));
+        }
+        if ($result['failed'] || !$result['sent']) {
+            $this->errors[] = $result['failed']
+                ? 'E-mail non envoyé à : ' . Tools::safeOutput(implode(', ', $result['failed'])) . '. Vérifiez Paramètres avancés > E-mail.'
+                : 'Aucune adresse e-mail n\'est enregistrée dans les réglages.';
+        }
+    }
+
     private function saveSettings()
     {
         if (!$this->access('edit')) {
@@ -55,16 +75,21 @@ class AdminEoyStockExportController extends ModuleAdminController
 
             return;
         }
-        $email = trim((string) Tools::getValue('email'));
-        if (!Validate::isEmail($email)) {
-            $this->errors[] = 'L\'adresse e-mail n\'est pas valide.';
+        $emails = EoyStockExporter::splitEmails(Tools::getValue('email'));
+        $invalid = array_filter($emails, static function ($email) {
+            return !Validate::isEmail($email);
+        });
+        if (!$emails || $invalid) {
+            $this->errors[] = $invalid
+                ? 'Adresse e-mail non valide : ' . Tools::safeOutput(implode(', ', $invalid))
+                : 'Indiquez au moins une adresse e-mail.';
 
             return;
         }
         $basis = Tools::getValue('basis') === EoyStockCsvBuilder::BASIS_AVAILABLE
             ? EoyStockCsvBuilder::BASIS_AVAILABLE
             : EoyStockCsvBuilder::BASIS_PHYSICAL;
-        Configuration::updateGlobalValue(Eoystockexport::CONF_EMAIL, $email);
+        Configuration::updateGlobalValue(Eoystockexport::CONF_EMAIL, implode(', ', $emails));
         Configuration::updateGlobalValue(Eoystockexport::CONF_BASIS, $basis);
         Configuration::updateGlobalValue(Eoystockexport::CONF_NOTIFY, Tools::getValue('notify') ? '1' : '0');
         $this->confirmations[] = 'Réglages enregistrés.';
@@ -83,15 +108,7 @@ class AdminEoyStockExportController extends ModuleAdminController
 
             return;
         }
-        while (ob_get_level()) {
-            ob_end_clean();
-        }
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="' . $file['filename'] . '"');
-        header('Content-Length: ' . strlen($file['csv']));
-        header('Cache-Control: private, no-store');
-        header('X-Content-Type-Options: nosniff');
-        exit($file['csv']);
+        EoyStockArchive::output($file);
     }
 
     public function initContent()
@@ -117,6 +134,7 @@ class AdminEoyStockExportController extends ModuleAdminController
             'eoy_timezone' => date_default_timezone_get(),
             'eoy_email' => (string) Configuration::getGlobalValue(Eoystockexport::CONF_EMAIL),
             'eoy_notify' => (bool) Configuration::getGlobalValue(Eoystockexport::CONF_NOTIFY),
+            'eoy_link_days' => EoyStockLink::VALIDITY_DAYS,
             'eoy_basis' => (string) Configuration::getGlobalValue(Eoystockexport::CONF_BASIS),
         ]);
         $this->content .= $this->context->smarty->fetch(

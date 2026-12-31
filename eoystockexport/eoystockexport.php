@@ -8,6 +8,7 @@ if (!defined('_PS_VERSION_')) {
 
 require_once __DIR__ . '/src/EoyStockCsvBuilder.php';
 require_once __DIR__ . '/src/EoyStockArchive.php';
+require_once __DIR__ . '/src/EoyStockLink.php';
 require_once __DIR__ . '/src/EoyStockExporter.php';
 
 class Eoystockexport extends Module
@@ -23,7 +24,7 @@ class Eoystockexport extends Module
     {
         $this->name = 'eoystockexport';
         $this->tab = 'administration';
-        $this->version = '1.0.0';
+        $this->version = '1.1.0';
         $this->author = 'JD-DA';
         $this->need_instance = 0;
         $this->bootstrap = true;

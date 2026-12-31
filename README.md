@@ -19,6 +19,19 @@ La ligne de cron appelle la boutique toutes les 5 minutes le 31 décembre et le 
 - Si le cron ne passe pas, la première visite du site le 1er janvier déclenche l'export avant toute nouvelle commande.
 - En cas d'échec, un e-mail d'alerte est envoyé et le cron réessaie toutes les 5 minutes, toute la journée du 1er janvier.
 
+## Envoi par e-mail
+
+Dans les réglages, indiquez une ou plusieurs adresses séparées par des virgules. Chaque destinataire reçoit son propre message, avec un lien vers le fichier :
+
+- après l'export automatique, si la case correspondante est cochée ;
+- à la demande, avec le bouton **Envoyer par e-mail** de l'historique.
+
+Le lien fonctionne sans connexion pendant 30 jours. Il est signé et ne donne accès qu'à ce fichier, mais toute personne qui le reçoit peut l'ouvrir. Les mêmes adresses reçoivent les alertes en cas d'échec.
+
+## Mise à jour
+
+Déposez le nouveau ZIP dans **Modules > Gestionnaire de modules > Installer un module**, sans désinstaller l'ancienne version. Les archives, les réglages et l'adresse du cron sont conservés.
+
 ## Contenu du CSV
 
 Une ligne par produit simple ou par déclinaison. Encodage UTF-8, séparateur « ; », virgule décimale : le fichier s'ouvre directement dans Excel en français.
@@ -47,7 +60,7 @@ GitHub Actions lance à chaque push les tests sur PrestaShop 8.2 et 9.0. En loca
 
 ```bash
 tests/ci/setup-shop.sh 8.2
-docker exec -u www-data eoy-shop php -d memory_limit=512M /tmp/integration/run.php /var/www/html
+docker exec -u www-data -e EOY_HTTP_BASE=http://127.0.0.1 eoy-shop php -d memory_limit=512M /tmp/integration/run.php /var/www/html
 cd tests/e2e && npm ci && npx playwright install chromium && npm test
 docker rm -f eoy-shop eoy-db && docker network rm eoy-net
 ```
