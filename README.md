@@ -1,0 +1,55 @@
+# Export du stock de fin d'année pour PrestaShop
+
+Module pour PrestaShop 8 et 9. Il archive le stock valorisé en CSV dans la nuit du 31 décembre au 1er janvier, ou à la demande, et garde tous les fichiers pour les télécharger à nouveau.
+
+## Installation
+
+1. Récupérez `eoystockexport.zip` (artefact `module` du dernier lancement réussi dans l'onglet Actions), ou créez-le avec `zip -r eoystockexport.zip eoystockexport`.
+2. Dans le back-office : **Modules > Gestionnaire de modules > Installer un module**, puis déposez le ZIP.
+3. Ouvrez **Catalogue > Export stock fin d'année** et cliquez sur **Exporter le stock maintenant** pour vérifier un premier fichier.
+4. Vérifiez que l'**heure de la boutique** affichée est correcte. Sinon, corrigez-la dans International > Localisation.
+5. Copiez la ligne de cron affichée sur cette page dans la crontab du serveur (`crontab -e`).
+6. Après cinq minutes, rechargez la page : **Dernier appel du cron** doit afficher l'heure de l'appel.
+
+La ligne de cron appelle la boutique toutes les 5 minutes le 31 décembre et le 1er janvier (ainsi que le 1er décembre et le 31 janvier, sans effet). Elle fonctionne donc même si le serveur n'est pas à l'heure française. Si PrestaShop tourne dans Docker, placez-la sur le serveur hôte.
+
+## Fonctionnement de l'export automatique
+
+- L'export est créé au premier appel reçu le 1er janvier, à l'heure de la boutique, et une seule fois par an.
+- Si le cron ne passe pas, la première visite du site le 1er janvier déclenche l'export avant toute nouvelle commande.
+- En cas d'échec, un e-mail d'alerte est envoyé et le cron réessaie toutes les 5 minutes, toute la journée du 1er janvier.
+
+## Contenu du CSV
+
+Une ligne par produit simple ou par déclinaison. Encodage UTF-8, séparateur « ; », virgule décimale : le fichier s'ouvre directement dans Excel en français.
+
+| Colonne | Détail |
+| --- | --- |
+| Quantité disponible | Stock vendable affiché par PrestaShop |
+| Quantité réservée | Articles commandés mais pas encore expédiés |
+| Quantité physique | Disponible + réservée : ce qui est réellement en rayon |
+| Prix d'achat HT | Prix de la déclinaison s'il est renseigné, sinon celui du produit |
+| Valeur du stock HT | Quantité physique × prix d'achat (réglable sur la quantité disponible) |
+| Prix de vente HT / TTC | Prix catalogue, sans les promotions ; TVA du pays par défaut |
+
+- Les produits inactifs sont inclus.
+- Les produits virtuels sont exclus, ainsi que les packs dont les composants sont déjà comptés.
+- Un stock négatif est listé, mais compte pour zéro dans la valeur.
+- Le back-office signale les lignes en stock sans prix d'achat et les stocks négatifs.
+
+## Archives
+
+Les fichiers sont conservés dans la base de données (table `ps_eoystockexport`), donc jamais accessibles par une URL publique et inclus dans les sauvegardes de la base. Une empreinte SHA-256 est vérifiée à chaque téléchargement. **Désinstaller le module ne supprime pas les archives.**
+
+## Tests
+
+GitHub Actions lance à chaque push les tests sur PrestaShop 8.2 et 9.0. En local, avec Docker et Node.js :
+
+```bash
+tests/ci/setup-shop.sh 8.2
+docker exec -u www-data eoy-shop php -d memory_limit=512M /tmp/integration/run.php /var/www/html
+cd tests/e2e && npm ci && npx playwright install chromium && npm test
+docker rm -f eoy-shop eoy-db && docker network rm eoy-net
+```
+
+Ne lancez jamais ces tests sur la boutique en production : ils créent des données et vident les archives.

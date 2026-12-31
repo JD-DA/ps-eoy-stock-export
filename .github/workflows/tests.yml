@@ -1,0 +1,56 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  functional:
+    name: PrestaShop ${{ matrix.prestashop }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        prestashop: ['8.2', '9.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Démarrer la boutique et installer le module
+        run: tests/ci/setup-shop.sh ${{ matrix.prestashop }}
+      - name: Tests d'intégration
+        run: docker exec -u www-data eoy-shop php -d memory_limit=512M /tmp/integration/run.php /var/www/html
+      - name: Installer Playwright
+        working-directory: tests/e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Tests fonctionnels dans le back-office
+        working-directory: tests/e2e
+        run: npm test
+      - name: Journaux de la boutique
+        if: failure()
+        run: docker logs --tail 100 eoy-shop
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-${{ matrix.prestashop }}
+          path: tests/e2e/playwright-report/
+
+  package:
+    name: ZIP installable
+    needs: functional
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: zip -qr eoystockexport.zip eoystockexport
+      - uses: actions/upload-artifact@v4
+        with:
+          name: module
+          path: eoystockexport.zip
