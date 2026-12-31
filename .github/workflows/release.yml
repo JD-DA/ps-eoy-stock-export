@@ -1,16 +1,28 @@
 name: Release
 
-# Publier une release GitHub avec un tag vX.Y.Z (même numéro que $this->version dans eoystockexport.php) :
-# les tests sont lancés sur PrestaShop 8.2 et 9.0, puis eoystockexport-X.Y.Z.zip est joint à la release.
+# Un tag vX.Y.Z (même numéro que $this->version dans eoystockexport.php) lance les tests
+# sur PrestaShop 8.2 et 9.0, puis joint eoystockexport.zip à la release.
+# Le tag peut être poussé avec git, ou créé en publiant une release sur GitHub.
 on:
-  release:
-    types: [published]
+  push:
+    tags: ['v*']
 
 permissions:
   contents: read
 
 jobs:
+  version:
+    name: Tag = version du module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          version=$(grep -oP "this->version = '\K[^']+" eoystockexport/eoystockexport.php)
+          test "v$version" = "$GITHUB_REF_NAME" \
+            || { echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version $version du module"; exit 1; }
+
   tests:
+    needs: version
     uses: ./.github/workflows/tests.yml
 
   zip:
@@ -19,17 +31,13 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Tag = version du module
+      - run: zip -qr eoystockexport.zip eoystockexport -x '*.DS_Store'
+      - name: Joindre le ZIP
         run: |
-          v="${GITHUB_REF_NAME#v}"
-          grep -qF "\$this->version = '$v';" eoystockexport/eoystockexport.php \
-            || { echo "::error::Le tag $GITHUB_REF_NAME ne correspond pas à la version de eoystockexport.php"; exit 1; }
-          echo "VERSION=$v" >> "$GITHUB_ENV"
-      - name: Joindre le ZIP installable
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          zip -qr "eoystockexport-$VERSION.zip" eoystockexport -x '*.DS_Store'
-          gh release upload "$GITHUB_REF_NAME" "eoystockexport-$VERSION.zip" --clobber
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" eoystockexport.zip --clobber

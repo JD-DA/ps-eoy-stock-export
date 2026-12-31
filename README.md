@@ -70,6 +70,6 @@ Ne lancez jamais ces tests sur la boutique en production : ils créent des donn�
 ## Publier une version
 
 1. Augmentez `$this->version` dans `eoystockexport/eoystockexport.php` et poussez la modification.
-2. Sur GitHub, publiez une release avec le tag correspondant, par exemple `v1.2.0`.
+2. Sur GitHub, publiez une release avec le tag correspondant, par exemple `v1.2.0` (ou poussez ce tag avec git).
 
-Les tests sont relancés sur PrestaShop 8.2 et 9.0, puis `eoystockexport-1.2.0.zip` est joint à la release. Si les tests échouent ou si le tag ne correspond pas à la version du module, aucun ZIP n'est joint.
+Les tests sont relancés sur PrestaShop 8.2 et 9.0, puis `eoystockexport.zip` est joint à la release. Si les tests échouent ou si le tag ne correspond pas à la version du module, aucun ZIP n'est joint.
