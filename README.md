@@ -44,6 +44,7 @@ Une ligne par produit simple ou par déclinaison. Encodage UTF-8, séparateur «
 | Prix d'achat HT | Prix de la déclinaison s'il est renseigné, sinon celui du produit |
 | Valeur du stock HT | Quantité physique × prix d'achat (réglable sur la quantité disponible) |
 | Prix de vente HT / TTC | Prix catalogue, sans les promotions ; TVA du pays par défaut |
+| Valeur de vente HT / TTC | Même quantité que la valeur du stock × prix de vente |
 
 - Les produits inactifs sont inclus.
 - Les produits virtuels sont exclus, ainsi que les packs dont les composants sont déjà comptés.

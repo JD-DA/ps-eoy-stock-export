@@ -40,7 +40,7 @@ test('exporter, retrouver le fichier et le télécharger deux fois', async ({ pa
   expect(contents[1]).toBe(contents[0]);
   const lines = contents[0].trimEnd().split('\r\n');
   expect(lines[0]).toBe('\uFEFFRéférence;EAN13;Nom;Déclinaison;Quantité disponible;Quantité réservée;Quantité physique;'
-    + "Prix d'achat HT;Valeur du stock HT;Prix de vente HT;Prix de vente TTC;Actif;ID produit;ID déclinaison");
+    + "Prix d'achat HT;Valeur du stock HT;Prix de vente HT;Prix de vente TTC;Valeur de vente HT;Valeur de vente TTC;Actif;ID produit;ID déclinaison");
   expect(lines.length).toBeGreaterThan(5);
 });
 

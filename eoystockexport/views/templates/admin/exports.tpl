@@ -12,7 +12,7 @@
       <thead>
         <tr>
           <th>Date du stock</th><th>Type</th><th>Fichier</th><th class="text-right">Lignes</th>
-          <th class="text-right">Articles</th><th class="text-right">Valeur HT</th><th>Points à vérifier</th><th></th>
+          <th class="text-right">Articles</th><th class="text-right">Valeur d'achat HT</th><th class="text-right">Valeur de vente HT</th><th class="text-right">Valeur de vente TTC</th><th>Points à vérifier</th><th></th>
         </tr>
       </thead>
       <tbody>
@@ -24,6 +24,8 @@
             <td class="text-right">{$export.line_count|intval}</td>
             <td class="text-right">{$export.total_quantity|intval}</td>
             <td class="text-right">{$export.value|escape:'html':'UTF-8'}<br><small>{if $export.basis == 'available'}stock disponible{else}stock physique{/if}</small></td>
+            <td class="text-right">{$export.sale_excl|escape:'html':'UTF-8'}</td>
+            <td class="text-right">{$export.sale_incl|escape:'html':'UTF-8'}</td>
             <td>
               {if $export.missing_cost}<span class="label label-warning">{$export.missing_cost|intval} sans prix d'achat</span>{/if}
               {if $export.negative_stock}<span class="label label-warning">{$export.negative_stock|intval} en stock négatif</span>{/if}
@@ -69,7 +71,7 @@
         <option value="physical"{if $eoy_basis != 'available'} selected{/if}>Stock physique (avec les commandes non expédiées)</option>
         <option value="available"{if $eoy_basis == 'available'} selected{/if}>Stock disponible à la vente</option>
       </select>
-      <p class="help-block">Les deux quantités figurent toujours dans le CSV. Ce choix détermine la colonne « Valeur du stock HT ».</p>
+      <p class="help-block">Les deux quantités figurent toujours dans le CSV. Ce choix détermine les colonnes « Valeur du stock » et « Valeur de vente ». La vente est au prix catalogue, hors promotions.</p>
     </div>
   </div>
   <div class="form-group">

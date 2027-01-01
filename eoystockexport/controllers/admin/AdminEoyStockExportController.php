@@ -116,6 +116,9 @@ class AdminEoyStockExportController extends ModuleAdminController
         $exports = EoyStockArchive::getList((new EoyStockExporter($this->module))->getShopId());
         foreach ($exports as &$export) {
             $export['value'] = number_format((float) $export['total_value'], 2, ',', ' ');
+            foreach (['sale_excl' => 'sale_value_excl', 'sale_incl' => 'sale_value_incl'] as $key => $column) {
+                $export[$key] = $export[$column] === null ? '—' : number_format((float) $export[$column], 2, ',', ' ');
+            }
             $export['date'] = date('d/m/Y H:i:s', strtotime($export['date_add']));
         }
         unset($export);

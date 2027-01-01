@@ -23,6 +23,8 @@ class EoyStockCsvBuilder
         'Valeur du stock HT',
         'Prix de vente HT',
         'Prix de vente TTC',
+        'Valeur de vente HT',
+        'Valeur de vente TTC',
         'Actif',
         'ID produit',
         'ID déclinaison',
@@ -45,7 +47,7 @@ class EoyStockCsvBuilder
     }
 
     /**
-     * @return array{csv: string, lines: int, quantity: int, value: float, missing_cost: int, negative: int}
+     * @return array{csv: string, lines: int, quantity: int, value: float, sale_excl: float, sale_incl: float, missing_cost: int, negative: int}
      */
     public function build()
     {
@@ -56,7 +58,7 @@ class EoyStockCsvBuilder
 
         $useEcotax = (bool) Configuration::get('PS_USE_ECOTAX');
         $ecotaxRate = $useEcotax ? $this->getTaxRate((int) Configuration::get('PS_ECOTAX_TAX_RULES_GROUP_ID')) : 0.0;
-        $result = ['lines' => 0, 'quantity' => 0, 'value' => 0.0, 'missing_cost' => 0, 'negative' => 0];
+        $result = ['lines' => 0, 'quantity' => 0, 'value' => 0.0, 'sale_excl' => 0.0, 'sale_incl' => 0.0, 'missing_cost' => 0, 'negative' => 0];
 
         $stream = fopen('php://temp', 'w+b');
         fwrite($stream, "\xEF\xBB\xBF");
@@ -74,6 +76,9 @@ class EoyStockCsvBuilder
             $ecotax = $useEcotax ? (float) $row['ecotax'] : 0.0;
             $priceIncl = $priceExcl * (1 + $this->getTaxRate((int) $row['id_tax_rules_group']) / 100)
                 + $ecotax * (1 + $ecotaxRate / 100);
+            // Au prix catalogue, hors promotions ; le TTC part du prix unitaire arrondi, celui que paie le client.
+            $saleExcl = round(max(0, $counted) * ($priceExcl + $ecotax), 2);
+            $saleIncl = round(max(0, $counted) * round($priceIncl, 2), 2);
 
             $this->writeLine($stream, [
                 self::text($row['reference']),
@@ -87,6 +92,8 @@ class EoyStockCsvBuilder
                 self::decimal($value, 2),
                 self::decimal($priceExcl + $ecotax, 6),
                 self::decimal($priceIncl, 2),
+                self::decimal($saleExcl, 2),
+                self::decimal($saleIncl, 2),
                 $row['active'] ? 'Oui' : 'Non',
                 (int) $row['id_product'],
                 (int) $row['id_product_attribute'],
@@ -95,13 +102,17 @@ class EoyStockCsvBuilder
             ++$result['lines'];
             $result['quantity'] += max(0, $counted);
             $result['value'] += $value;
+            $result['sale_excl'] += $saleExcl;
+            $result['sale_incl'] += $saleIncl;
             $result['missing_cost'] += ($counted > 0 && $cost <= 0) ? 1 : 0;
             $result['negative'] += $counted < 0 ? 1 : 0;
         }
 
         rewind($stream);
         $result['csv'] = stream_get_contents($stream);
-        $result['value'] = round($result['value'], 2);
+        foreach (['value', 'sale_excl', 'sale_incl'] as $key) {
+            $result[$key] = round($result[$key], 2);
+        }
         fclose($stream);
 
         return $result;

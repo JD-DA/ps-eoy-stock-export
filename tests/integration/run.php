@@ -165,6 +165,7 @@ check('prix d\'achat', '4,125', $row['Prix d\'achat HT']);
 check('valeur sur stock physique', '37,13', $row['Valeur du stock HT']);
 check('prix de vente HT', '10,00', $row['Prix de vente HT']);
 check('prix de vente TTC', '12,00', $row['Prix de vente TTC']);
+check('valeur de vente HT et TTC', ['90,00', '108,00'], [$row['Valeur de vente HT'], $row['Valeur de vente TTC']]);
 
 check('deux lignes, sans la ligne de total du produit', $combinationIds, array_keys($byProduct[$combined->id]));
 [$first, $second] = array_values($byProduct[$combined->id]);
@@ -173,7 +174,7 @@ check('prix d\'achat propre à la déclinaison', ['15,00', '30,00', '35,00'], [$
 check('libellé de déclinaison', true, strpos($first['Déclinaison'], ' : ') !== false);
 
 $row = $byProduct[$negative->id][0];
-check('stock négatif valorisé à zéro', ['-4', '0,00'], [$row['Quantité disponible'], $row['Valeur du stock HT']]);
+check('stock négatif valorisé à zéro', ['-4', '0,00', '0,00'], [$row['Quantité disponible'], $row['Valeur du stock HT'], $row['Valeur de vente TTC']]);
 check('formule neutralisée', "'=1+1 " . $run, $row['Nom']);
 check('produit inactif inclus', 'Non', $row['Actif']);
 check('produit virtuel exclu', false, isset($byProduct[$virtual->id]));
@@ -194,7 +195,7 @@ $id2 = $exporter->runManual('Test');
 $available = parseCsv(EoyStockArchive::getFile($id2, $exporter->getShopId())['csv']);
 foreach ($available as $row) {
     if ($row['ID produit'] == $simple->id) {
-        check('valeur sur stock disponible', '28,88', $row['Valeur du stock HT']);
+        check('valeurs sur stock disponible', ['28,88', '70,00', '84,00'], [$row['Valeur du stock HT'], $row['Valeur de vente HT'], $row['Valeur de vente TTC']]);
     }
 }
 Configuration::updateGlobalValue(Eoystockexport::CONF_BASIS, 'physical');
@@ -234,6 +235,24 @@ check('échec remonté et mémorisé', [true, true], [$failed, $exporter->failed
 check('reprise après échec', 'created', $exporter->runAutomatic(new DateTimeImmutable('2030-01-01 00:05:00'))['status']);
 Configuration::updateGlobalValue(Eoystockexport::CONF_LAST_FAILURE, 0);
 
+// --- Mise à jour depuis la 1.1 : totaux recalculés, fichiers inchangés
+$table = EoyStockArchive::table();
+$totals = static function () use ($db, $table) {
+    return $db->executeS("SELECT id_export, sale_value_excl, sale_value_incl, sha256 FROM `$table` ORDER BY id_export", true, false);
+};
+$before = $totals();
+$cents = 0;
+foreach ($rows as $row) {
+    $cents += (int) round(100 * (float) str_replace(',', '.', $row['Valeur de vente TTC']));
+}
+$stored = array_column($before, 'sale_value_incl', 'id_export')[$id];
+check('total de vente égal à la somme des lignes', $cents, (int) round(100 * $stored));
+require_once _PS_MODULE_DIR_ . 'eoystockexport/upgrade/upgrade-1.2.0.php';
+$db->execute("ALTER TABLE `$table` DROP sale_value_excl, DROP sale_value_incl");
+check('mise à jour 1.2.0', true, upgrade_module_1_2_0($module));
+check('totaux de vente recalculés à l\'identique', $before, $totals());
+check('mise à jour rejouable', true, upgrade_module_1_2_0($module));
+
 // --- Adresses et liens de téléchargement
 check('adresses multiples', ['a@x.fr', 'b@x.fr', 'c@x.fr'], EoyStockExporter::splitEmails(" a@x.fr, b@x.fr;c@x.fr\na@x.fr "));
 $summary = EoyStockArchive::getSummary($id, $exporter->getShopId());
@@ -272,7 +291,10 @@ $db->execute("DELETE FROM `$table` WHERE id_export = " . (int) $id2);
 // --- La désinstallation conserve les archives et le jeton
 $token = Configuration::getGlobalValue(Eoystockexport::CONF_TOKEN);
 $count = count(EoyStockArchive::getList($exporter->getShopId()));
-check('réinstallation', [true, true], [$module->uninstall(), $module->install()]);
+$db->execute("ALTER TABLE `$table` DROP sale_value_excl, DROP sale_value_incl");
+check('réinstallation sur une table 1.1', [true, true], [$module->uninstall(), $module->install()]);
+check('export possible après réinstallation', true, $exporter->runManual('Test') > 0);
+$db->execute("DELETE FROM `$table` ORDER BY id_export DESC LIMIT 1");
 check('archives conservées', $count, count(EoyStockArchive::getList($exporter->getShopId())));
 check('jeton conservé', $token, Configuration::getGlobalValue(Eoystockexport::CONF_TOKEN));
 

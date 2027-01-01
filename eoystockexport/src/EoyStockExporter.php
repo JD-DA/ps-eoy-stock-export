@@ -127,8 +127,11 @@ class EoyStockExporter
             'eoystock_file',
             $export['auto_year'] ? 'Stock de fin d\'année ' . $export['auto_year'] : 'Export du stock du ' . $date,
             'Le stock a été archivé le ' . $date . ' : ' . $export['line_count'] . ' lignes, '
-            . $export['total_quantity'] . ' articles, valeur de '
-            . EoyStockCsvBuilder::decimal($export['total_value'], 2) . ' HT.',
+            . $export['total_quantity'] . ' articles, valeur d\'achat de '
+            . EoyStockCsvBuilder::decimal($export['total_value'], 2) . ' HT'
+            . ($export['sale_value_excl'] === null ? '' : ', valeur de vente de '
+                . EoyStockCsvBuilder::decimal($export['sale_value_excl'], 2) . ' HT ('
+                . EoyStockCsvBuilder::decimal($export['sale_value_incl'], 2) . ' TTC)') . '.',
             ['{download_url}' => $link['url'], '{expires}' => date('d/m/Y', $link['expires'])]
         );
     }
