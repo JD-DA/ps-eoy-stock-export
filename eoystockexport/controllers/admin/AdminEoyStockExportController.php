@@ -111,6 +111,15 @@ class AdminEoyStockExportController extends ModuleAdminController
         EoyStockArchive::output($file);
     }
 
+    /** Horaire équivalent à minuit dans la boutique pour un serveur réglé en UTC, vide s'il est identique. */
+    private function getUtcSchedule()
+    {
+        $midnight = (new DateTimeImmutable('first day of January next year midnight'))->setTimezone(new DateTimeZone('UTC'));
+        $schedule = '*/5 ' . $midnight->format('G j n') . ' *';
+
+        return $schedule === '*/5 0 1 1 *' ? '' : $schedule;
+    }
+
     public function initContent()
     {
         $exports = EoyStockArchive::getList((new EoyStockExporter($this->module))->getShopId());
@@ -131,7 +140,9 @@ class AdminEoyStockExportController extends ModuleAdminController
             'eoy_action' => $this->context->link->getAdminLink('AdminEoyStockExport'),
             'eoy_exports' => $exports,
             'eoy_cron_url' => $cronUrl,
-            'eoy_cron_line' => '*/5 * 1,31 1,12 * curl -fsSL "' . $cronUrl . '" >/dev/null',
+            'eoy_cron_line' => '*/5 0 1 1 * curl -fsSL "' . $cronUrl . '" >/dev/null',
+            'eoy_cron_utc' => $this->getUtcSchedule(),
+            'eoy_cron_test' => 'curl -fsSL "' . $cronUrl . '"',
             'eoy_last_cron' => $lastCron ? date('d/m/Y H:i:s', strtotime($lastCron)) : '',
             'eoy_now' => date('d/m/Y H:i:s'),
             'eoy_timezone' => date_default_timezone_get(),

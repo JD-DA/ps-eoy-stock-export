@@ -28,3 +28,5 @@ docker cp -q eoystockexport eoy-shop:/var/www/html/modules/
 docker cp -q tests/integration eoy-shop:/tmp/integration
 docker exec eoy-shop chown -R www-data:www-data /var/www/html/modules/eoystockexport
 docker exec -u www-data eoy-shop php -d memory_limit=512M bin/console prestashop:module install eoystockexport
+# Les tests supposent une boutique à l'heure de Paris.
+docker exec eoy-db mariadb -uroot -proot prestashop -e "UPDATE ps_configuration SET value = 'Europe/Paris' WHERE name = 'PS_TIMEZONE'"

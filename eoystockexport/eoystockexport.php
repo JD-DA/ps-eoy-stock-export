@@ -24,7 +24,7 @@ class Eoystockexport extends Module
     {
         $this->name = 'eoystockexport';
         $this->tab = 'administration';
-        $this->version = '1.2.0';
+        $this->version = '1.2.1';
         $this->author = 'JD-DA';
         $this->need_instance = 0;
         $this->bootstrap = true;

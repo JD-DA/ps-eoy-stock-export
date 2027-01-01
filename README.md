@@ -9,15 +9,15 @@ Module pour PrestaShop 8 et 9. Il archive le stock valorisé en CSV dans la nuit
 3. Ouvrez **Catalogue > Export stock fin d'année** et cliquez sur **Exporter le stock maintenant** pour vérifier un premier fichier.
 4. Vérifiez que l'**heure de la boutique** affichée est correcte. Sinon, corrigez-la dans International > Localisation.
 5. Copiez la ligne de cron affichée sur cette page dans la crontab du serveur (`crontab -e`).
-6. Après cinq minutes, rechargez la page : **Dernier appel du cron** doit afficher l'heure de l'appel.
+6. Pour tester, lancez sur le serveur la commande `curl` affichée, puis rechargez la page : **Dernier appel du cron** doit changer.
 
-La ligne de cron appelle la boutique toutes les 5 minutes le 31 décembre et le 1er janvier (ainsi que le 1er décembre et le 31 janvier, sans effet). Elle fonctionne donc même si le serveur n'est pas à l'heure française. Si PrestaShop tourne dans Docker, placez-la sur le serveur hôte.
+La ligne `*/5 0 1 1 *` appelle la boutique toutes les 5 minutes entre minuit et 1 h le 1er janvier, **à l'heure du serveur**. Vérifiez celle-ci avec la commande `date` : si le serveur est en UTC et la boutique à l'heure de Paris, utilisez `*/5 23 31 12 *`. Si PrestaShop tourne dans Docker, placez la ligne sur le serveur hôte.
 
 ## Fonctionnement de l'export automatique
 
 - L'export est créé au premier appel reçu le 1er janvier, à l'heure de la boutique, et une seule fois par an.
 - Si le cron ne passe pas, la première visite du site le 1er janvier déclenche l'export avant toute nouvelle commande.
-- En cas d'échec, un e-mail d'alerte est envoyé et le cron réessaie toutes les 5 minutes, toute la journée du 1er janvier.
+- En cas d'échec, un e-mail d'alerte est envoyé et le cron réessaie toutes les 5 minutes pendant la première heure. Ensuite, les visites du site prennent le relais pendant la journée.
 
 ## Envoi par e-mail
 

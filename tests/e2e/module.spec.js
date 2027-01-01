@@ -65,6 +65,8 @@ test('enregistrer les réglages', async ({ page }) => {
 test('le cron exige le jeton et répond selon la date', async ({ page, request }) => {
   await openModule(page);
   const line = await page.locator('#eoy-cron').innerText();
+  expect(line).toMatch(/^\*\/5 0 1 1 \* curl /);
+  await expect(page.locator('#eoy-cron-utc')).toHaveText('*/5 23 31 12 *');
   const url = line.match(/"(https?:[^"]+)"/)[1];
 
   const refused = await request.get(url.replace(/token=[0-9a-f]+/, 'token=faux'));
@@ -78,7 +80,7 @@ test('le cron exige le jeton et répond selon la date', async ({ page, request }
   expect(isDue ? ['created', 'exists'] : ['not_due']).toContain(body.status);
 
   await page.reload();
-  await expect(page.getByText('Dernier appel du cron')).not.toContainText('jamais');
+  await expect(page.locator('#eoy-last-cron')).not.toContainText('jamais');
 });
 
 test('le téléchargement est refusé sans connexion', async ({ request }) => {

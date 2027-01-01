@@ -54,11 +54,15 @@
   <h3><i class="icon-time"></i> Export automatique du 1er janvier</h3>
   <p>Heure de la boutique : <strong>{$eoy_now|escape:'html':'UTF-8'}</strong> ({$eoy_timezone|escape:'html':'UTF-8'}).
      L'export se fait au premier appel après minuit, à cette heure-là.</p>
-  <p>Dernier appel du cron :
-    {if $eoy_last_cron}<strong>{$eoy_last_cron|escape:'html':'UTF-8'}</strong>{else}<span class="label label-warning">jamais</span>{/if}
+  <p id="eoy-last-cron">Dernier appel du cron :
+    {if $eoy_last_cron}<strong>{$eoy_last_cron|escape:'html':'UTF-8'}</strong>{else}<strong>jamais</strong>{/if}
   </p>
   <p>Ligne à ajouter à la crontab du serveur :</p>
   <pre id="eoy-cron">{$eoy_cron_line|escape:'html':'UTF-8'}</pre>
+  <p>Le cron appelle la boutique toutes les 5 minutes entre minuit et 1 h le 1er janvier, à l'heure du serveur (commande <code>date</code>).
+    {if $eoy_cron_utc}Si le serveur est en UTC, commencez la ligne par <code id="eoy-cron-utc">{$eoy_cron_utc|escape:'html':'UTF-8'}</code>.{/if}</p>
+  <p>Pour tester l'adresse à tout moment, lancez cette commande sur le serveur, puis rechargez la page : « Dernier appel du cron » doit changer.</p>
+  <pre>{$eoy_cron_test|escape:'html':'UTF-8'}</pre>
   <p class="help-block">Cette adresse contient un jeton secret. Si le cron ne passe pas, la première visite du site le 1er janvier déclenche l'export.</p>
 </div>
 
